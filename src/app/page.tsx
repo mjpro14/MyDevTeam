@@ -1,132 +1,108 @@
 "use client";
 
 import { useState } from "react";
+import JSZip from "jszip";
 
-type Agent = { name: string; role: string; icon: string; description: string };
-type Message = { id: number; name: string; role: string; to: string; text: string; status: "thinking" | "sent" };
+type FileItem = { path: string; content: string };
+type Msg = { id: number; name: string; role: string; text: string; status: "working" | "done" | "failed" };
 
-const agents: Agent[] = [
-  { name: "Researcher", role: "researcher", icon: "⌕", description: "Requirements, domain research and feature discovery" },
-  { name: "System Analyst", role: "analyst", icon: "◇", description: "Architecture, data model and technical plan" },
-  { name: "UI/UX Designer", role: "designer", icon: "▧", description: "Screens, flows and design specifications" },
-  { name: "Frontend Developer", role: "frontend", icon: "⌘", description: "Frontend implementation plan and components" },
-  { name: "Backend Developer", role: "backend", icon: "⚙", description: "APIs, database and business logic plan" },
-  { name: "Code Debugger", role: "debugger", icon: "⌁", description: "Find defects and recommend necessary fixes" },
-  { name: "QA Tester", role: "qa", icon: "✓", description: "Test cases, edge cases and acceptance checks" }
+const team = [
+  ["Researcher","researcher","⌕","Requirements and user workflows"],
+  ["System Analyst","analyst","◇","Architecture and data design"],
+  ["UI/UX Designer","designer","▧","Screens and user experience"],
+  ["Frontend Developer","frontend","⌘","Actual frontend source files"],
+  ["Backend Developer","backend","⚙","API and database source files"],
+  ["Code Debugger","debugger","⌁","Source review and corrections"],
+  ["QA Tester","qa","✓","Test plan and defect review"],
+  ["Project Manager","manager","✳","Coordination and final handoff"]
 ];
 
 export default function Home() {
-  const [project, setProject] = useState("Create a modern POS system with inventory, cashier accounts, sales reports, and an admin dashboard.");
-  const [busy, setBusy] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [active, setActive] = useState("");
-  const [finalReport, setFinalReport] = useState("");
-  const [error, setError] = useState("");
-  const [status, setStatus] = useState("Ready for a project");
-  let nextId = 1;
+  const [project,setProject]=useState("Create a modern POS system with inventory, cashier accounts, sales reports, product management, and an admin dashboard.");
+  const [busy,setBusy]=useState(false);
+  const [messages,setMessages]=useState<Msg[]>([]);
+  const [active,setActive]=useState("");
+  const [status,setStatus]=useState("Ready to build");
+  const [phase,setPhase]=useState("idle");
+  const [files,setFiles]=useState<FileItem[]>([]);
+  const [selected,setSelected]=useState("index.html");
+  const [preview,setPreview]=useState("");
+  const [summary,setSummary]=useState("");
+  const [error,setError]=useState("");
+  const [tab,setTab]=useState<"chat"|"preview"|"code">("chat");
+  const [zipBusy,setZipBusy]=useState(false);
+  let nextId=1;
 
-  async function startTeam() {
-    if (!project.trim() || busy) return;
-    setBusy(true); setMessages([]); setFinalReport(""); setError(""); setActive(""); setStatus("Opening team room…"); nextId = 1;
-    try {
-      const response = await fetch("/api/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project }) });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.error || "The AI team request failed.");
-      }
-      if (!response.body) throw new Error("Streaming is not supported by this response.");
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let currentRole = "";
-      let currentId = 0;
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const frames = buffer.split("\n\n");
-        buffer = frames.pop() || "";
-        for (const frame of frames) {
-          const line = frame.split("\n").find(part => part.startsWith("data: "));
-          if (!line) continue;
-          const event = JSON.parse(line.slice(6));
-          if (event.type === "team_start") setStatus(String(event.message || "Team started"));
-          if (event.type === "agent_start") {
-            currentRole = String(event.role);
-            currentId = nextId++;
-            setActive(String(event.name));
-            setStatus(`${event.name} is preparing a message for ${event.to}…`);
-            setMessages(prev => [...prev, { id: currentId, name: String(event.name), role: currentRole, to: String(event.to), text: "", status: "thinking" }]);
-          }
-          if (event.type === "agent_delta") {
-            const piece = String(event.text || "");
-            setMessages(prev => prev.map(msg => msg.id === currentId ? { ...msg, text: msg.text + piece } : msg));
-            if (currentRole === "manager") setFinalReport(prev => prev + piece);
-          }
-          if (event.type === "agent_done") {
-            setMessages(prev => prev.map(msg => msg.id === currentId ? { ...msg, text: String(event.output || msg.text), status: "sent" } : msg));
-            setStatus(`${event.name} sent a message to ${event.to}.`);
-            setActive("");
-          }
-          if (event.type === "complete") {
-            setFinalReport(String(event.finalReport || ""));
-            setStatus("All agents finished. Project Manager delivered the handoff.");
-            setActive("");
-          }
-          if (event.type === "error") throw new Error(String(event.error || "Gemini stream failed."));
+  async function startBuild(){
+    if(busy||project.trim().length<10)return;
+    setBusy(true);setMessages([]);setFiles([]);setPreview("");setSummary("");setError("");setPhase("planning");setStatus("Starting AI development team…");setTab("chat");nextId=1;
+    try{
+      const res=await fetch("/api/team",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({project})});
+      if(!res.ok){const d=await res.json().catch(()=>({}));throw new Error(d.error||"The build request failed.");}
+      if(!res.body)throw new Error("Streaming response is unavailable.");
+      const reader=res.body.getReader();const decoder=new TextDecoder();let buffer="";let current=0;
+      while(true){
+        const {value,done}=await reader.read();if(done)break;
+        buffer+=decoder.decode(value,{stream:true});const chunks=buffer.split("\n\n");buffer=chunks.pop()||"";
+        for(const frame of chunks){
+          const line=frame.split("\n").find(x=>x.startsWith("data: "));if(!line)continue;
+          const e=JSON.parse(line.slice(6));
+          if(e.type==="phase"){setPhase(String(e.phase));setStatus(String(e.message));}
+          if(e.type==="agent_start"){current=nextId++;setActive(String(e.name));setMessages(p=>[...p,{id:current,name:String(e.name),role:String(e.role),text:"",status:"working"}]);}
+          if(e.type==="agent_chunk"){setMessages(p=>p.map(m=>m.id===current?{...m,text:m.text+String(e.text||"")}:m));}
+          if(e.type==="agent_done"){setMessages(p=>p.map(m=>m.id===current?{...m,text:String(e.output||m.text),status:"done"}:m));setActive("");}
+          if(e.type==="agent_failed"){setMessages(p=>p.map(m=>m.id===current?{...m,text:"BLOCKED: "+String(e.error||"Unknown error"),status:"failed"}:m));setActive("");}
+          if(e.type==="fallback"||e.type==="retry")setStatus(String(e.message||"Retrying model…"));
+          if(e.type==="code_progress")setStatus("Frontend and backend source files are being written…");
+          if(e.type==="repair_progress")setStatus("Debugger is applying corrections…");
+          if(e.type==="files_generated"){setStatus(`${e.count} project files generated. Starting review…`);}
+          if(e.type==="repair_done"||e.type==="repair_skipped")setStatus(String(e.message));
+          if(e.type==="preview_ready"){setPreview(String(e.html||""));setTab("preview");}
+          if(e.type==="complete"){setFiles(Array.isArray(e.files)?e.files:[]);setSummary(String(e.summary||""));setStatus(String(e.message));setPhase("complete");setActive("");}
+          if(e.type==="fatal"){setError(String(e.error));setStatus("Build stopped.");setPhase("error");}
         }
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unexpected error.");
-      setStatus("Team stopped because of an error.");
-    } finally { setBusy(false); setActive(""); }
+    }catch(e){setError(e instanceof Error?e.message:"Unexpected error");setPhase("error");setStatus("Build stopped.");}
+    finally{setBusy(false);setActive("");}
   }
 
-  return (
-    <main className="shell">
-      <header className="topbar">
-        <div className="brandMark">GB</div>
-        <div className="brandText"><strong>GB AI DEVELOPMENT STUDIO</strong><span>YOUR AI SOFTWARE TEAM</span></div>
-        <div className="status"><i /> {busy ? "LIVE" : "READY"}</div>
-      </header>
-      <section className="hero">
-        <div className="eyebrow">GEMINI-POWERED MULTI-AGENT WORKSPACE</div>
-        <h1>Build with a team,<br /><em>not just one bot.</em></h1>
-        <p>Watch specialist agents share their reports in a live team room. The Project Manager coordinates the handoffs and prepares the final project brief.</p>
-      </section>
-      <section className="workspace">
-        <div className="sectionHead"><div><span className="kicker">01 / NEW PROJECT</span><h2>What are we building?</h2></div><span className="pill">Automatic collaboration</span></div>
-        <label className="fieldLabel" htmlFor="project">PROJECT INSTRUCTIONS</label>
-        <textarea id="project" value={project} onChange={e => setProject(e.target.value)} placeholder="Describe the website or app you want to build..." />
-        <div className="actions"><span className="hint">Each agent reads earlier messages and responds in sequence.</span><button onClick={startTeam} disabled={busy || !project.trim()}>{busy ? "Team is working…" : "Start AI team →"}</button></div>
-        {error && <div className="error">{error}</div>}
-      </section>
-      <section className="teamSection">
-        <div className="sectionHead"><div><span className="kicker">02 / YOUR SPECIALISTS</span><h2>Meet the team</h2></div><span className="muted">7 agents + 1 manager</span></div>
-        <div className="agentGrid">
-          {agents.map((agent, index) => <article className={`agentCard ${active === agent.name ? "activeAgent" : ""}`} key={agent.role}>
-            <div className="agentTop"><div className="agentIcon">{agent.icon}</div><span className="agentNo">AGENT 0{index + 1}</span></div>
-            <h3>{agent.name}</h3><p>{agent.description}</p><span className="agentState">{active === agent.name ? "● SPEAKING NOW" : messages.some(m => m.role === agent.role && m.status === "sent") ? "● MESSAGE SENT" : "○ STANDBY"}</span>
-          </article>)}
-          <article className={`agentCard manager ${active === "Project Manager" ? "activeAgent" : ""}`}>
-            <div className="agentTop"><div className="agentIcon">✳</div><span className="agentNo">COORDINATOR</span></div>
-            <h3>Project Manager</h3><p>Coordinates the team and prepares your final handoff.</p><span className="agentState">{active === "Project Manager" ? "● SPEAKING NOW" : "● TEAM LEAD"}</span>
-          </article>
-        </div>
-      </section>
-      <section className="chatSection">
-        <div className="sectionHead"><div><span className="kicker">03 / LIVE TEAM ROOM</span><h2>Agent conversations</h2></div><span className={`pill ${busy ? "livePill" : ""}`}>{busy ? "● LIVE CONVERSATION" : "TEAM CHAT"}</span></div>
-        <div className="chatStatus"><span className={busy ? "pulseDot" : "idleDot"} />{status}</div>
-        {messages.length === 0 && !busy && <div className="emptyChat"><div className="emptyIcon">✳</div><strong>Your team room is waiting</strong><p>Start a project to watch the Researcher, Analyst, Designers, Developers, Debugger and QA Tester exchange their findings.</p></div>}
-        <div className="chatFeed">
-          {messages.map((msg, index) => <article className={`chatMessage role-${msg.role}`} key={msg.id}>
-            <div className="chatAvatar">{msg.name === "Project Manager" ? "✳" : agents.find(a => a.role === msg.role)?.icon || "•"}</div>
-            <div className="chatBubble"><div className="chatMeta"><strong>{msg.name}</strong><span>TO {msg.to.toUpperCase()}</span><small>{msg.status === "thinking" ? "TYPING…" : `MESSAGE 0${index + 1}`}</small></div><div className="chatText">{msg.text || <span className="typing">Preparing message<span>…</span></span>}</div></div>
-          </article>)}
-        </div>
-      </section>
-      {finalReport && <section className="finalCard"><span className="kicker">PROJECT MANAGER / FINAL HANDOFF</span><h2>Team summary</h2><pre>{finalReport}</pre><button className="secondaryButton" onClick={() => navigator.clipboard?.writeText(finalReport)}>Copy final report</button></section>}
-      <footer><span>GB AI DEVELOPMENT STUDIO · V1.1</span><span>API key stays on the server</span></footer>
-    </main>
-  );
+  async function downloadZip(){
+    if(!files.length||zipBusy)return;
+    setZipBusy(true);
+    try{
+      const zip=new JSZip();
+      for(const f of files)zip.file(`GB-AI-Generated-Project/${f.path}`,f.content);
+      zip.file("GB-AI-Generated-Project/BUILD-NOTES.txt","Generated by GB AI Development Studio V2. Review all code before production use. Backend source is not deployed or executed by this studio. QA output is a review/test plan, not proof of executed tests.\n");
+      const blob=await zip.generateAsync({type:"blob"});
+      const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="GB-AI-Generated-Project-V2.zip";a.click();URL.revokeObjectURL(url);
+    }catch(e){setError(e instanceof Error?e.message:"Could not create ZIP.");}
+    finally{setZipBusy(false);}
+  }
+
+  const currentFile=files.find(f=>f.path===selected);
+  const progress=phase==="idle"?0:phase==="planning"?12:phase==="discussion"?28:phase==="coding"?48:phase==="debugging"?72:phase==="repair"?86:phase==="complete"?100:0;
+
+  return <main className="shell">
+    <header className="topbar"><div className="brandMark">GB</div><div className="brandText"><strong>GB AI DEVELOPMENT STUDIO</strong><span>V2 · AUTONOMOUS CODE WORKSPACE</span></div><div className={`status ${busy?"statusLive":""}`}><i/>{busy?"BUILDING":"READY"}</div></header>
+    <section className="hero"><div className="eyebrow">GEMINI MULTI-AGENT SOFTWARE TEAM</div><h1>From idea to<br/><em>working source code.</em></h1><p>Agents plan, discuss, generate frontend and backend files, review code, propose fixes and create a live frontend preview.</p></section>
+    <section className="workspace">
+      <div className="sectionHead"><div><span className="kicker">01 / NEW PROJECT</span><h2>What are we building?</h2></div><span className="pill">Automatic collaboration</span></div>
+      <label className="fieldLabel" htmlFor="project">PROJECT INSTRUCTIONS</label>
+      <textarea id="project" value={project} onChange={e=>setProject(e.target.value)} placeholder="Describe the website or app you want to build…"/>
+      <div className="actions"><span className="hint">Planning → discussion → code → debug → QA → preview</span><button onClick={startBuild} disabled={busy||project.trim().length<10}>{busy?"AI team is building…":"Start development →"}</button></div>
+      {error&&<div className="error">{error}</div>}
+      <div className="progressBlock"><div className="progressLabel"><span>{status}</span><strong>{progress}%</strong></div><div className="progressTrack"><div style={{width:`${progress}%`}}/></div></div>
+    </section>
+    <section className="teamSection"><div className="sectionHead"><div><span className="kicker">02 / YOUR SPECIALISTS</span><h2>Meet the team</h2></div><span className="muted">7 specialists + manager</span></div>
+      <div className="agentGrid">{team.map(([name,role,icon,desc],i)=><article className={`agentCard ${active===name?"activeAgent":""}`} key={role}><div className="agentTop"><div className="agentIcon">{icon}</div><span className="agentNo">{role==="manager"?"LEAD":`AGENT 0${i+1}`}</span></div><h3>{name}</h3><p>{desc}</p><span className="agentState">{active===name?"● WORKING":messages.some(m=>m.role===role&&m.status==="done")?"● COMPLETED":"○ STANDBY"}</span></article>)}</div>
+    </section>
+    <section className="chatSection"><div className="sectionHead"><div><span className="kicker">03 / DEVELOPMENT WORKSPACE</span><h2>Watch your team work</h2></div><span className={`pill ${busy?"livePill":""}`}>{busy?"● LIVE":"WORKSPACE"}</span></div>
+      <div className="tabs"><button className={tab==="chat"?"tab activeTab":"tab"} onClick={()=>setTab("chat")}>Team chat ({messages.length})</button><button className={tab==="preview"?"tab activeTab":"tab"} onClick={()=>setTab("preview")}>Live preview</button><button className={tab==="code"?"tab activeTab":"tab"} onClick={()=>setTab("code")}>Source files ({files.length})</button></div>
+      {tab==="chat"&&<div className="chatFeed">{messages.length===0&&!busy?<div className="emptyChat"><div className="emptyIcon">✳</div><strong>Your development room is ready</strong><p>Start a project to watch each agent's work and review messages.</p></div>:messages.map(m=><article className="chatMessage" key={m.id}><div className="chatAvatar">{team.find(t=>t[1]===m.role)?.[2]||"✳"}</div><div className="chatBubble"><div className="chatMeta"><strong>{m.name}</strong><small>{m.status==="working"?"WORKING…":m.status==="failed"?"BLOCKED":"COMPLETED"}</small></div><div className="chatText">{m.text||<span className="typing">Preparing report…</span>}</div></div></article>)}</div>}
+      {tab==="preview"&&<div className="previewWrap">{preview?<><div className="previewNotice">Sandboxed frontend preview. Generated JavaScript runs in an isolated iframe. Backend is not connected or running.</div><iframe title="Generated website preview" sandbox="allow-scripts" srcDoc={preview} className="previewFrame"/></>:<div className="emptyChat"><div className="emptyIcon">▧</div><strong>Preview will appear here</strong><p>Frontend files are generated during the coding phase.</p></div>}</div>}
+      {tab==="code"&&<div className="codeWorkspace">{files.length===0?<div className="emptyChat"><strong>No generated files yet</strong><p>Start a project to create source files.</p></div>:<><div className="fileList">{files.map(f=><button className={selected===f.path?"fileButton selectedFile":"fileButton"} key={f.path} onClick={()=>setSelected(f.path)}>{f.path}</button>)}</div><div className="fileViewer"><div className="fileViewerHead"><strong>{currentFile?.path||"Select a file"}</strong><span>{currentFile?.content.length||0} characters</span></div><pre>{currentFile?.content||""}</pre></div></>}</div>}
+    </section>
+    {summary&&<section className="finalCard"><span className="kicker">PROJECT MANAGER / HANDOFF</span><h2>Development summary</h2><pre>{summary}</pre><button className="downloadButton" onClick={downloadZip} disabled={zipBusy}>{zipBusy?"Preparing ZIP…":"Download complete project ZIP ↓"}</button></section>}
+    <footer><span>GB AI DEVELOPMENT STUDIO · V2.0</span><span>Gemini key remains server-side · Review before production</span></footer>
+  </main>;
 }

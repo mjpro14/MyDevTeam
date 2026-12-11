@@ -1,59 +1,33 @@
-# GB AI Development Studio V1
+# GB AI Development Studio V2
 
-A mobile-friendly Next.js starter for an automatic Gemini-powered multi-agent project planning team, with a live streamed agent conversation room.
+Gemini-powered multi-agent code-generation workspace.
 
-## What V1 does
+## V2 features
+- Researcher, System Analyst and UI/UX Designer planning reports.
+- Facilitated cross-functional review council.
+- Frontend and backend source-code generation into downloadable project files.
+- Code Debugger review and one bounded repair pass.
+- QA review and manual test plan.
+- Sandboxed frontend preview (HTML/CSS/JS).
+- Source file browser and ZIP export.
+- Gemini retry and optional fallback model.
 
-- Accepts a project brief from the dashboard.
-- Runs specialist agents in sequence: Researcher, System Analyst, UI/UX Designer, Frontend Developer, Backend Developer, Code Debugger, and QA Tester.
-- Streams each agent's response into a live team chat as it is generated.
-- Shows who each agent is addressing and passes earlier reports as shared project context.
-- Runs a Project Manager synthesis at the end.
-- Keeps the Gemini API key on the server.
+## Deploy from a phone
+1. Upload the contents of this folder to the root of your GitHub repository (replace the previous V1.3 files).
+2. Import/sync the repository in Vercel.
+3. Add environment variables:
+   - `GEMINI_API_KEY` = your Google AI Studio API key
+   - `GEMINI_MODEL` = a model ID available to your API project (required)
+   - `GEMINI_FALLBACK_MODEL` = optional second model ID available to your API project
+4. Redeploy.
 
-**Important:** This V1.1 creates coordinated planning/review reports and streams them live into the team room. It does not yet create, edit, execute, or deploy project source-code files. The Researcher uses model knowledge and does not perform live web browsing. Those capabilities can be added in later versions with explicit tools and sandboxing.
+Do not put API keys in `NEXT_PUBLIC_*` variables or source files.
 
-## Deploy using a phone
+## Run locally
+- `npm install`
+- `npm run dev`
 
-1. Extract this ZIP if your phone's file manager supports it.
-2. Create a new GitHub repository.
-3. Upload the extracted project files and folders to the repository root (not the ZIP file alone).
-4. In Vercel, choose **Add New → Project**, import the GitHub repository, and deploy.
-5. In Vercel project settings, open **Environment Variables** and add:
-   - `GEMINI_API_KEY` = your Gemini API key
-   - `GEMINI_MODEL` = `gemini-3.8-flash` (change if this model is unavailable for your API key)
-6. Redeploy after adding environment variables.
-7. Open your Vercel deployment URL and test with a short project brief.
+## Important safety and deployment boundaries
+V2 generates source files and displays the frontend in a sandboxed browser iframe. The generated backend source is downloadable but is **not executed, hosted, connected to a database, or deployed** by this application. QA output is a code review and proposed manual test plan, not proof that tests ran. Review all generated files, install dependencies deliberately, run tests in an isolated environment, configure authentication/secrets, and deploy backend services separately before production use.
 
-## Local setup (optional)
-
-```bash
-npm install
-cp .env.example .env.local
-# Put your key in .env.local
-npm run dev
-```
-
-Open http://localhost:3000.
-
-## Security notes
-
-- Never put the key in a `NEXT_PUBLIC_` variable.
-- Never commit `.env.local` or share your API key in screenshots or chat.
-- Add authentication, rate limiting, quotas, and persistent project storage before allowing public users.
-- Set usage limits in Google AI Studio / your Google Cloud billing controls as applicable.
-
-## Architecture
-
-- UI: Next.js App Router
-- Server endpoint: `POST /api/team`
-- Gemini SDK: `@google/genai`
-- Shared context: sequential agent report handoff within one request
-- Hosting target: Vercel
-
-## Current limits
-
-- Agent reports are sequential, not simultaneous: each specialist reads previous reports and sends a visible handoff to the next specialist. This is a coordinated sequence, not unrestricted autonomous group chat.
-- The app does not have user accounts or saved project history yet.
-- It does not execute generated code.
-- Long runs may be affected by serverless function duration and Gemini API quotas.
+The generated source file allowlist prevents model output from writing arbitrary paths into the downloadable project. The preview iframe is sandboxed and applies a restrictive Content Security Policy to block network connections and external resources. Do not add automatic shell execution of model-generated code to a public Vercel function.
