@@ -37,7 +37,8 @@
 .officeFloorLabel{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#7892aa;font:7px 'DM Mono';letter-spacing:2px}
 .officeLegend{display:flex;flex-wrap:wrap;gap:16px;padding:12px 4px;color:var(--muted);font:9px 'DM Mono'}
 .officeLegend span{display:flex;align-items:center;gap:6px}.legendDot{width:7px;height:7px;border-radius:50%;display:inline-block}.activeDot{background:#69e0d0;box-shadow:0 0 8px #69e0d0}.doneDot{background:#6de0ad}.idleDot{background:#718198}
-@keyframes walkToDesk{0%{transform:translate(-12px,22px) scale(.92)}55%{transform:translate(4px,5px) scale(1.02)}100%{transform:translate(0,0) scale(1)}}\n@keyframes officeType{from{transform:rotate(-5deg) translateY(0)}to{transform:rotate(5deg) translateY(-3px)}}
+@keyframes walkToDesk{0%{transform:translate(-12px,22px) scale(.92)}55%{transform:translate(4px,5px) scale(1.02)}100%{transform:translate(0,0) scale(1)}}
+@keyframes officeType{from{transform:rotate(-5deg) translateY(0)}to{transform:rotate(5deg) translateY(-3px)}}
 @keyframes officeBreathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes bubblePop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
 @media(max-width:620px){.officeScene{height:410px}.officeDesk{transform:translate(-50%,-18%) scale(.82)}.officeMeeting{width:23%;height:75px;top:49%}.officeWindow{width:58%;top:12px}.officePlant{font-size:20px}.deskCaption{width:112px}.deskCaption strong{font-size:7px}.deskCaption small{font-size:6px}.characterEmoji{font-size:25px}.officeFloorLabel{font-size:6px}}
