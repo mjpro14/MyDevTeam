@@ -1,16 +1,17 @@
 # GB AI Development Studio V1
 
-A mobile-friendly Next.js starter for an automatic Gemini-powered multi-agent project planning team.
+A mobile-friendly Next.js starter for an automatic Gemini-powered multi-agent project planning team, with a live streamed agent conversation room.
 
 ## What V1 does
 
 - Accepts a project brief from the dashboard.
 - Runs specialist agents in sequence: Researcher, System Analyst, UI/UX Designer, Frontend Developer, Backend Developer, Code Debugger, and QA Tester.
-- Passes each agent's report to the next agent as shared project context.
+- Streams each agent's response into a live team chat as it is generated.
+- Shows who each agent is addressing and passes earlier reports as shared project context.
 - Runs a Project Manager synthesis at the end.
 - Keeps the Gemini API key on the server.
 
-**Important:** This V1 creates coordinated planning/review reports. It does not yet create, edit, execute, or deploy project source-code files. The Researcher uses model knowledge and does not perform live web browsing. Those capabilities can be added in later versions with explicit tools and sandboxing.
+**Important:** This V1.1 creates coordinated planning/review reports and streams them live into the team room. It does not yet create, edit, execute, or deploy project source-code files. The Researcher uses model knowledge and does not perform live web browsing. Those capabilities can be added in later versions with explicit tools and sandboxing.
 
 ## Deploy using a phone
 
@@ -52,7 +53,7 @@ Open http://localhost:3000.
 
 ## Current limits
 
-- Agent reports are sequential, not simultaneous.
+- Agent reports are sequential, not simultaneous: each specialist reads previous reports and sends a visible handoff to the next specialist. This is a coordinated sequence, not unrestricted autonomous group chat.
 - The app does not have user accounts or saved project history yet.
 - It does not execute generated code.
 - Long runs may be affected by serverless function duration and Gemini API quotas.
