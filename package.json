@@ -1,6 +1,6 @@
 {
   "name": "gb-ai-development-studio",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -13,7 +13,8 @@
     "next": "^16.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "jszip": "^3.10.1"
+    "jszip": "^3.10.1",
+    "e2b": "^2.67.1"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -22,5 +23,8 @@
     "eslint": "^9.0.0",
     "eslint-config-next": "^16.0.0",
     "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
   }
 }
